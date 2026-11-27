@@ -9,6 +9,7 @@ import com.localconnector.localconnector.user.dto.RegisterRequest;
 import com.localconnector.localconnector.user.dto.RegisterResponse;
 import java.util.Locale;
 import com.localconnector.localconnector.user.entity.User;
+import com.localconnector.localconnector.auth.exception.EmailAlreadyRegisteredException;
 
 @Service
 public class AuthService {
@@ -29,9 +30,8 @@ public class AuthService {
     }
 
     private void checkEmailAvailability(String normalizedEmail) {
-
         if (userRepository.existsByNormalizedEmail(normalizedEmail)) {
-            throw new IllegalArgumentException(
+            throw new EmailAlreadyRegisteredException(
                     "An account with this email already exists"
             );
         }
