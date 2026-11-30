@@ -11,6 +11,13 @@ import java.util.Locale;
 import com.localconnector.localconnector.user.entity.User;
 import com.localconnector.localconnector.auth.exception.EmailAlreadyRegisteredException;
 
+import com.localconnector.localconnector.auth.dto.LoginRequest;
+import com.localconnector.localconnector.auth.exception.InvalidCredentialsException;
+import com.localconnector.localconnector.user.entity.AccountStatus;
+import com.localconnector.localconnector.user.repository.UserAuthenticationDetails;
+import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
+
 @Service
 public class AuthService {
 
@@ -76,4 +83,32 @@ public class AuthService {
                 "Registration successful"
         );
     }
+
+
+
+    @Transactional(readOnly = true)
+    public UUID verifyCredentials(LoginRequest request) {
+
+        String normalizedEmail = normalizeEmail(request.getEmail());
+
+        UserAuthenticationDetails user = userRepository
+                .findAuthenticationDetailsByNormalizedEmail(normalizedEmail)
+                .orElseThrow(() -> new InvalidCredentialsException(
+                        "Invalid email or password"
+                ));
+
+        boolean passwordMatches = passwordEncoder.matches(
+                request.getPassword(),
+                user.getPasswordHash()
+        );
+
+        if (!passwordMatches || user.getAccountStatus() != AccountStatus.ACTIVE) {
+            throw new InvalidCredentialsException(
+                    "Invalid email or password"
+            );
+        }
+
+        return user.getId();
+    }
+
 }

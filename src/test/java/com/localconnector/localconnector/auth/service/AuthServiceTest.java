@@ -20,6 +20,16 @@ import com.localconnector.localconnector.user.entity.User;
 import java.lang.reflect.Field;
 import org.mockito.ArgumentCaptor;
 
+import com.localconnector.localconnector.auth.dto.LoginRequest;
+import com.localconnector.localconnector.user.entity.AccountStatus;
+import com.localconnector.localconnector.user.repository.UserAuthenticationDetails;
+import java.util.Optional;
+import java.util.UUID;
+import com.localconnector.localconnector.auth.exception.InvalidCredentialsException;
+
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.anyString;
+
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -147,4 +157,79 @@ class AuthServiceTest {
 
 
 
+    @Test
+    void verifyCredentialsShouldSucceedWithCorrectPassword() {
+
+        UUID userId = UUID.randomUUID();
+
+        LoginRequest request = new LoginRequest();
+        request.setEmail("user@example.com");
+        request.setPassword("StrongPass123");
+
+        UserAuthenticationDetails user =
+                mock(UserAuthenticationDetails.class);
+
+        when(userRepository.findAuthenticationDetailsByNormalizedEmail(
+                "user@example.com"))
+                .thenReturn(Optional.of(user));
+
+        when(user.getPasswordHash())
+                .thenReturn("stored_bcrypt_hash");
+
+        when(user.getAccountStatus())
+                .thenReturn(AccountStatus.ACTIVE);
+
+        when(user.getId()).thenReturn(userId);
+
+        when(passwordEncoder.matches(
+                "StrongPass123",
+                "stored_bcrypt_hash"))
+                .thenReturn(true);
+
+        UUID result = authService.verifyCredentials(request);
+
+        assertEquals(userId, result);
+
+        verify(passwordEncoder).matches(
+                "StrongPass123",
+                "stored_bcrypt_hash");
+    }
+
+
+    @Test
+    void verifyCredentialsShouldRejectIncorrectPassword() {
+        LoginRequest request = new LoginRequest();
+        request.setEmail("user@example.com");
+        request.setPassword("WrongPass123");
+
+        UserAuthenticationDetails user = mock(UserAuthenticationDetails.class);
+
+        when(userRepository.findAuthenticationDetailsByNormalizedEmail("user@example.com"))
+                .thenReturn(Optional.of(user));
+        when(user.getPasswordHash()).thenReturn("stored_bcrypt_hash");
+        when(passwordEncoder.matches("WrongPass123", "stored_bcrypt_hash"))
+                .thenReturn(false);
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.verifyCredentials(request)
+        );
+    }
+
+    @Test
+    void verifyCredentialsShouldRejectUnknownEmail() {
+        LoginRequest request = new LoginRequest();
+        request.setEmail("unknown@example.com");
+        request.setPassword("StrongPass123");
+
+        when(userRepository.findAuthenticationDetailsByNormalizedEmail("unknown@example.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.verifyCredentials(request)
+        );
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
 }
