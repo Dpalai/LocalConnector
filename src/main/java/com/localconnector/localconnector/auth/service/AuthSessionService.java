@@ -8,6 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
 @Service
 public class AuthSessionService {
 
@@ -48,5 +51,11 @@ public class AuthSessionService {
                         Instant.now()
                 )
                 .ifPresent(AuthSession::updateLastUsedAt);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void revokeSessionForTokenReuse(UUID sessionId) {
+        authSessionRepository.findById(sessionId)
+                .ifPresent(AuthSession::revoke);
     }
 }
